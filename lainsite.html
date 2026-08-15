@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>THE WIRED // PROTOCOL_7</title>
+    <!-- استدعاء خط رقمي قديم -->
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+    
+    <!-- مكتبات Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #050302;
+            --amber-main: #ff5500;
+            --amber-dim: #732600;
+            --amber-glow: rgba(255, 85, 0, 0.3);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--amber-main);
+            font-family: 'VT323', monospace;
+            font-size: 22px;
+            overflow-x: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* تأثير خطوط الشاشة القديمة CRT Scanlines */
+        body::after {
+            content: " ";
+            display: block;
+            position: fixed;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 99999;
+            background-size: 100% 4px, 6px 100%;
+            pointer-events: none;
+        }
+
+        header {
+            border-bottom: 2px dashed var(--amber-dim);
+            padding: 15px;
+            text-align: center;
+            text-shadow: 0 0 8px var(--amber-glow);
+            letter-spacing: 2px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-left: 20px;
+            padding-right: 20px;
+        }
+
+        .user-config {
+            font-size: 18px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .user-config input {
+            padding: 4px 8px;
+            font-size: 16px;
+            width: 120px;
+        }
+
+        .container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            border: 2px solid var(--amber-dim);
+            margin: 10px;
+        }
+
+        sidebar {
+            width: 250px;
+            border-left: 2px dashed var(--amber-dim);
+            padding: 15px;
+            background: rgba(255, 85, 0, 0.02);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .room-btn {
+            background: transparent;
+            border: 1px solid var(--amber-dim);
+            color: var(--amber-main);
+            padding: 10px;
+            font-family: 'VT323', monospace;
+            font-size: 20px;
+            cursor: pointer;
+            text-align: right;
+            transition: 0.2s;
+        }
+
+        .room-btn:hover, .room-btn.active {
+            background: var(--amber-main);
+            color: var(--bg-color);
+            box-shadow: 0 0 10px var(--amber-glow);
+        }
+
+        .main-chat {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 15px;
+            position: relative;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 15px;
+            padding-left: 10px;
+        }
+
+        .message {
+            border-right: 3px solid var(--amber-main);
+            padding-right: 10px;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        .message .user {
+            color: #ffaa80;
+            font-weight: bold;
+        }
+
+        .chat-input-area {
+            display: flex;
+            gap: 10px;
+        }
+
+        input, button {
+            background: var(--bg-color);
+            border: 1px solid var(--amber-main);
+            color: var(--amber-main);
+            font-family: 'VT323', monospace;
+            font-size: 20px;
+            padding: 8px 12px;
+            outline: none;
+        }
+
+        input {
+            flex: 1;
+        }
+
+        input:focus {
+            box-shadow: 0 0 8px var(--amber-glow);
+        }
+
+        button {
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: var(--amber-main);
+            color: var(--bg-color);
+        }
+
+        .image-box {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 120px;
+            height: 120px;
+            border: 1px dashed var(--amber-dim);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-size: 14px;
+            opacity: 0.4;
+            overflow: hidden;
+        }
+
+        .image-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            filter: sepia(100%) hue-rotate(-30deg) saturate(300%);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>[ THE WIRED // PROTOCOL_7 ]</h1>
+        <div class="user-config">
+            <span>الاسم:</span>
+            <input type="text" id="usernameInput" value="Lain_User" onchange="updateUsername()">
+        </div>
+    </header>
+
+    <div class="container">
+        <sidebar>
+            <div style="margin-bottom: 10px; border-bottom: 1px solid var(--amber-dim); padding-bottom: 5px;">// الأقسام والغرِف</div>
+            <button class="room-btn active" onclick="switchRoom('الغرفة العامة (The Wired)')"># الغرفة العامة</button>
+            <button class="room-btn" onclick="switchRoom('أسرار الشبكة (Conspiracies)')"># أسرار الشبكة</button>
+            <button class="room-btn" onclick="switchRoom('تفكير وجودي (Existential)')"># تفكير وجودي</button>
+            <button class="room-btn" onclick="switchRoom('ملف نوات (Lain_Memories)')"># ملفات لين</button>
+        </sidebar>
+
+        <div class="main-chat">
+            <div id="current-room-title" style="margin-bottom: 10px; font-size: 18px; color: var(--amber-dim);">أنت متصل الآن في: الغرفة العامة (The Wired)</div>
+            
+            <div class="chat-messages" id="chatBox">
+                <div class="message">
+                    <span class="user">System:</span> جاري الاتصال بالوايرد...
+                </div>
+            </div>
+
+            <div class="chat-input-area">
+                <input type="text" id="userInput" placeholder="اكتب رسالتك إلى الوايرد..." onkeypress="checkEnter(event)">
+                <button onclick="sendMessage()">إرسال</button>
+            </div>
+
+            <div class="image-box">
+                ضع صورتك هنا<br>[Image Box]
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // إعدادات الـ Firebase الخاصة بك
+        const firebaseConfig = {
+          apiKey: "AIzaSyDgcFf_C6wXfzr-Z6nF1R50iPUefD0xt04",
+          authDomain: "lainsite.firebaseapp.com",
+          projectId: "lainsite",
+          storageBucket: "lainsite.firebasestorage.app",
+          messagingSenderId: "809755135551",
+          appId: "1:809755135551:web:94ca88675c464aee56328a",
+          measurementId: "G-D3J7ZDYLMY"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let currentRoom = "الغرفة العامة (The Wired)";
+        let currentUsername = "Lain_User";
+
+        function updateUsername() {
+            let inputVal = document.getElementById('usernameInput').value.trim();
+            if(inputVal !== "") {
+                currentUsername = inputVal;
+            } else {
+                document.getElementById('usernameInput').value = currentUsername;
+            }
+        }
+
+        function switchRoom(roomName) {
+            currentRoom = roomName;
+            document.getElementById('current-room-title').innerText = `أنت متصل الآن في: ${roomName}`;
+            
+            let buttons = document.querySelectorAll('.room-btn');
+            buttons.forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+
+            document.getElementById('chatBox').innerHTML = `<div class="message"><span class="user">System:</span> الانتقال إلى ${roomName}...</div>`;
+            loadMessages();
+        }
+
+        function sendMessage() {
+            let input = document.getElementById('userInput');
+            if (input.value.trim() === "") return;
+
+            let roomKey = currentRoom.replace(/[^a-zA-Z0-9]/g, '_');
+
+            db.ref('rooms/' + roomKey).push({
+                username: currentUsername,
+                text: input.value,
+                timestamp: Date.now()
+            });
+
+            input.value = "";
+        }
+
+        function loadMessages() {
+            let roomKey = currentRoom.replace(/[^a-zA-Z0-9]/g, '_');
+            let chatBox = document.getElementById('chatBox');
+            
+            db.ref('rooms/' + roomKey).limitToLast(50).on('value', (snapshot) => {
+                chatBox.innerHTML = "";
+                if (!snapshot.exists()) {
+                    chatBox.innerHTML = `<div class="message"><span class="user">System:</span> لا توجد رسائل هنا بعد. كن أول المتصلين.</div>`;
+                    return;
+                }
+                
+                snapshot.forEach((childSnapshot) => {
+                    let msg = childSnapshot.val();
+                    let msgDiv = document.createElement('div');
+                    msgDiv.className = 'message';
+                    msgDiv.innerHTML = `<span class="user">${escapeHtml(msg.username)}:</span> ${escapeHtml(msg.text)}`;
+                    chatBox.appendChild(msgDiv);
+                });
+                chatBox.scrollTop = chatBox.scrollHeight;
+            });
+        }
+
+        function checkEnter(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        function escapeHtml(text) {
+            let map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+        }
+
+        loadMessages();
+    </script>
+</body>
+</html>
